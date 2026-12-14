@@ -12,6 +12,7 @@ pub mod vacation_plan;
 pub mod week;
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Result;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
@@ -23,15 +24,42 @@ use vw_danlon::service::{self, LunchChoice, ManualTripForm, PrivateItem, Private
 use vw_danlon::state::{self, EventChoice, IntervalKind};
 use vw_danlon::trips::Trip;
 
-/// Hours as the mockup writes them: "7,58".
-pub fn hours(h: f64) -> String {
+/// Hours as hours and minutes ("7:30") instead of decimal; Settings ›
+/// Hours sets it, the app's root keeps it in step.
+static HOURS_AS_MINUTES: AtomicBool = AtomicBool::new(false);
+
+pub fn set_hours_format(format: crate::setup::HoursFormat) {
+    HOURS_AS_MINUTES.store(
+        format == crate::setup::HoursFormat::Minutes,
+        Ordering::Relaxed,
+    );
+}
+
+/// A decimal with two places: "7,58" (also kr per km).
+pub fn decimal(h: f64) -> String {
     format!("{h:.2}").replace('.', ",")
 }
 
-/// A difference with its sign: "+0,68", "−6,90", "0,00".
+/// Hours as Settings › Hours shows them: "7,58" or "7:35".
+pub fn hours(h: f64) -> String {
+    if HOURS_AS_MINUTES.load(Ordering::Relaxed) {
+        hours_minutes(h)
+    } else {
+        decimal(h)
+    }
+}
+
+/// "7:35"; "−1:05" below zero.
+fn hours_minutes(h: f64) -> String {
+    let m = (h * 60.0).round() as i64;
+    let sign = if m < 0 { "−" } else { "" };
+    format!("{sign}{}:{:02}", m.abs() / 60, m.abs() % 60)
+}
+
+/// A difference with its sign: "+0,68", "−6,90", "0,00" (or "+0:41").
 pub fn signed(h: f64) -> String {
     let text = hours(h.abs());
-    if text == "0,00" {
+    if text == "0,00" || text == "0:00" {
         text
     } else if h < 0.0 {
         format!("−{text}")
@@ -351,7 +379,10 @@ pub enum Action {
     LeaveWork,
     /// Stop work earlier today, as typed: the home-working timer (`home`),
     /// or left work then.
-    StopWorkAt { home: bool, at: String },
+    StopWorkAt {
+        home: bool,
+        at: String,
+    },
     /// Take back "left work" on that day.
     UndoLeaveWork(NaiveDate),
     /// Report that day sick: the whole day, or from the time typed (went
@@ -754,5 +785,14 @@ mod resume_tests {
         assert!(Resumed::due(&mut last, t));
         assert!(!Resumed::due(&mut last, t + Duration::from_millis(300)));
         assert!(Resumed::due(&mut last, t + Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn hours_show_as_decimal_or_hours_and_minutes() {
+        assert_eq!(super::hours_minutes(7.5), "7:30");
+        assert_eq!(super::hours_minutes(-1.17), "−1:10");
+        assert_eq!(super::hours_minutes(113.67), "113:40");
+        assert_eq!(super::hours_minutes(0.004), "0:00");
+        assert_eq!(super::decimal(7.5), "7,50");
     }
 }

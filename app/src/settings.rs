@@ -12,7 +12,8 @@ use crate::Screen;
 use crate::import::PickButton;
 use crate::import::{self, Picked};
 use crate::setup::{
-    self, AccountStatus, HomeWorkingForm, NewCalendar, Problem, SettingsForm, Setup, Theme,
+    self, AccountStatus, HomeWorkingForm, HoursFormat, NewCalendar, Problem, SettingsForm, Setup,
+    Theme,
 };
 
 /// Switches the theme now and remembers it in `app.toml`.
@@ -362,8 +363,8 @@ pub fn Settings(setup: Signal<Setup>, screen: Signal<Screen>) -> Element {
                 .map(|r| {
                     (
                         r.year,
-                        crate::screens::hours(r.low),
-                        crate::screens::hours(r.high),
+                        crate::screens::decimal(r.low),
+                        crate::screens::decimal(r.high),
                         crate::screens::kroner(r.threshold_km)
                             .trim_end_matches(",00 kr")
                             .to_string(),
@@ -375,6 +376,7 @@ pub fn Settings(setup: Signal<Setup>, screen: Signal<Screen>) -> Element {
     rates.sort_by_key(|r| std::cmp::Reverse(r.0));
     let file_mode = s.settings.secret_file.is_some();
     let theme = s.settings.theme;
+    let hours_format = s.settings.hours;
     let trips = match &s.trips {
         Some(t) if t.count > 0 => format!(
             "{} trips · {} – {}",
@@ -1201,6 +1203,26 @@ pub fn Settings(setup: Signal<Setup>, screen: Signal<Screen>) -> Element {
                         "{t.label()}"
                     }
                 }
+            }
+        }
+
+        section { class: "card", "aria-labelledby": "s-hours",
+            h2 { id: "s-hours", "Hours" }
+            div { class: "segmented", role: "radiogroup", "aria-labelledby": "s-hours",
+                for f in HoursFormat::ALL {
+                    button {
+                        role: "radio",
+                        "aria-checked": if f == hours_format { "true" } else { "false" },
+                        onclick: move |_| {
+                            let _ = setup.write().set_hours_format(f);
+                        },
+                        "{f.label()} "
+                        span { class: "mono", "{f.example()}" }
+                    }
+                }
+            }
+            span { class: "note",
+                "How worked hours, norm and differences show everywhere. Danløn's copy buttons keep its own form."
             }
         }
 

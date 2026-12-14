@@ -304,7 +304,10 @@ pub fn render(a: DayArgs) -> Element {
         _ => worked_sub,
     };
     let can_mark_sick = d.off_reason.is_none() && (d.norm_hours > 0.0 || d.sick.is_some());
-    let sick_at = d.last_end.map(|t| t.format("%H:%M").to_string()).unwrap_or_else(|| hm(now));
+    let sick_at = d
+        .last_end
+        .map(|t| t.format("%H:%M").to_string())
+        .unwrap_or_else(|| hm(now));
     let home = home_entries(state, date);
     let planned_hm = d
         .planned
@@ -923,7 +926,9 @@ fn timeline(
                 edit: None,
             },
             None => Step {
-                at: planned.map(|(s, _)| s).unwrap_or_else(|| d.date.and_hms_opt(0, 0, 0).unwrap()),
+                at: planned
+                    .map(|(s, _)| s)
+                    .unwrap_or_else(|| d.date.and_hms_opt(0, 0, 0).unwrap()),
                 title: "Reported sick".into(),
                 sub: match planned {
                     Some((ps, pe)) => format!(

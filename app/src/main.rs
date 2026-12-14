@@ -201,6 +201,7 @@ fn App() -> Element {
     let _ = shared;
     let content = use_context_provider(|| screens::Content(Signal::new(None)));
     let theme = setup.read().settings.theme;
+    screens::set_hours_format(setup.read().settings.hours);
     let current = screen();
     // The data pages start with the period selector, not a heading.
     let headed = current == Screen::Settings;

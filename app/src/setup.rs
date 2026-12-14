@@ -51,6 +51,38 @@ impl Theme {
     }
 }
 
+/// How hours show: "7,50" (decimal, as Danløn has them) or "7:30".
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HoursFormat {
+    #[default]
+    Decimal,
+    Minutes,
+}
+
+impl HoursFormat {
+    pub const ALL: [HoursFormat; 2] = [HoursFormat::Decimal, HoursFormat::Minutes];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            HoursFormat::Decimal => "Decimal",
+            HoursFormat::Minutes => "Hours and minutes",
+        }
+    }
+
+    /// Seven and a half hours in this format.
+    pub fn example(self) -> &'static str {
+        match self {
+            HoursFormat::Decimal => "7,50",
+            HoursFormat::Minutes => "7:30",
+        }
+    }
+
+    fn is_decimal(&self) -> bool {
+        *self == HoursFormat::Decimal
+    }
+}
+
 /// `app.toml`: the app's own settings, beside the CLI's config.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -62,6 +94,9 @@ pub struct AppSettings {
     /// The wide layout's sidebar shows as a rail of icons.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sidebar_collapsed: bool,
+    /// How worked hours, norm and differences show.
+    #[serde(skip_serializing_if = "HoursFormat::is_decimal")]
+    pub hours: HoursFormat,
 }
 
 /// The file name used when the user opts in to keeping secrets in a file.
@@ -253,6 +288,12 @@ impl Setup {
     /// Saves the theme in `app.toml`.
     pub fn set_theme(&mut self, theme: Theme) -> Result<()> {
         self.settings.theme = theme;
+        write_app_settings(&self.app_path(), &self.settings)
+    }
+
+    /// Saves how hours show in `app.toml`.
+    pub fn set_hours_format(&mut self, hours: HoursFormat) -> Result<()> {
+        self.settings.hours = hours;
         write_app_settings(&self.app_path(), &self.settings)
     }
 
@@ -1461,7 +1502,10 @@ pub mod tests {
         s.set_theme(Theme::Dark).unwrap();
         assert!(!s.settings.sidebar_collapsed);
         s.set_sidebar_collapsed(true).unwrap();
+        assert_eq!(s.settings.hours, HoursFormat::Decimal);
+        s.set_hours_format(HoursFormat::Minutes).unwrap();
         let s = Setup::load(Ok(dir.clone()));
+        assert_eq!(s.settings.hours, HoursFormat::Minutes);
         assert_eq!(s.settings.theme, Theme::Dark);
         assert!(s.settings.sidebar_collapsed);
         assert_eq!(s.settings.secret_file.as_deref(), Some(SECRET_FILE));

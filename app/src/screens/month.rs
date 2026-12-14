@@ -45,7 +45,11 @@ fn place(d: &Day) -> String {
         Some(None) => return "Sick all day".to_string(),
         Some(Some(t)) => {
             let at = d.work_locations.join(" | ");
-            let at = if at.is_empty() && !d.home.is_empty() { "Home".to_string() } else { at };
+            let at = if at.is_empty() && !d.home.is_empty() {
+                "Home".to_string()
+            } else {
+                at
+            };
             return if at.is_empty() {
                 format!("Went home sick {}", t.format("%H:%M"))
             } else {
@@ -85,7 +89,11 @@ fn remark(d: &Day, business_km: &BTreeMap<NaiveDate, f64>) -> String {
     // Sick: the Sygdom it leaves to enter in Danløn first.
     if d.sick.is_some() {
         let sygdom = format!("Sygdom {}", sick_text(d.sick_hours));
-        return if remark.is_empty() { sygdom } else { format!("{sygdom}; {remark}") };
+        return if remark.is_empty() {
+            sygdom
+        } else {
+            format!("{sygdom}; {remark}")
+        };
     }
     if !remark.is_empty() || d.clients.is_empty() {
         return remark;
